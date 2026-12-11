@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study Plan Builder</title>
+<meta name="claude:search" content="An interactive planner for a two-year Data Science master's degree. Drag compact course cards between four semester columns and a side panel of electives, all on one screen, and the page totals ECTS per semester and checks each requirement group against the 120 ECTS target. Students can add courses that are not listed. The layout and added courses are saved in the link so it can be shared. Similar to a degree planner or course scheduling board.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Tokens follow a three-layer structure (primitive, semantic, component) with defined hover, active, focus, disabled and drag states.
+   Design system from UI/UX Pro Max (query: student course planner productivity tool, density 8, variance 3, motion 2)
+   PATTERN app shell: toolbar, status strip, primary board, filterable side panel, detail dialog
+   STYLE minimalism and Swiss: crisp 1px borders, high contrast, grid, no decoration
+   COLOUR teal primary #0D9488 on mint ground #F0FDFA, white cards, semantic group badges with text labels
+   TYPE Plus Jakarta Sans throughout
+   LAYOUT one screen on a laptop with columns scrolling inside; stacks on a phone */
+:root{color-scheme:light dark;
+/* primitive tokens */
+--teal-50:#f0fdfa;--teal-100:#ccfbf1;--teal-200:#b8ece0;--teal-300:#5eead4;--teal-400:#2dd4bf;--teal-600:#0d9488;--teal-700:#0f766e;--teal-900:#134e4a;--teal-950:#04201d;
+--ink-950:#0a1514;--ink-900:#0e1c1b;--ink-850:#10201e;--ink-800:#1f3a36;--ink-700:#2b4a45;--slate-600:#475569;--slate-300:#a3b8b5;--slate-100:#e8f1f4;--white:#ffffff;--red-600:#dc2626;--red-400:#f87171;
+--radius-sm:4px;--radius-md:8px;--radius-lg:12px;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;
+--shadow-sm:0 1px 2px rgb(0 0 0/.06);--shadow-md:0 4px 12px rgb(0 0 0/.10);--shadow-lg:0 12px 28px rgb(0 0 0/.22);
+--dur-fast:120ms;--dur-base:180ms;--ease:cubic-bezier(.2,.7,.3,1);
+/* semantic tokens */
+--bg:light-dark(var(--teal-50),var(--ink-950));--ink:light-dark(var(--teal-900),#e3f4f1);--mute:light-dark(var(--slate-600),var(--slate-300));--line:light-dark(var(--teal-200),var(--ink-800));--line-strong:light-dark(#7dd3c0,var(--ink-700));
+--card:light-dark(var(--white),var(--ink-850));--panel:light-dark(var(--slate-100),var(--ink-900));--mar:light-dark(var(--teal-600),var(--teal-400));--mar-hover:light-dark(var(--teal-700),var(--teal-300));--onmar:light-dark(var(--white),var(--teal-950));
+--ok:light-dark(var(--teal-700),var(--teal-300));--warn:light-dark(var(--red-600),var(--red-400));--ring:var(--mar);
+--gR:light-dark(#475569,#94a3b8);--gA:light-dark(#c2410c,#fb923c);--gB:light-dark(#1d4ed8,#86a8ff);--gC:light-dark(#a16207,#e3b84a);--gD:light-dark(#15803d,#4ade80);--gF:light-dark(#7e22ce,#c79bff);--gX:light-dark(#be123c,#fb7185);
+/* component tokens */
+--btn-bg:var(--card);--btn-bg-hover:light-dark(var(--teal-50),var(--ink-800));--btn-border:var(--line);--btn-border-hover:var(--mar);--btn-radius:var(--radius-md);
+--card-bg:var(--card);--card-border:var(--line);--card-radius:var(--radius-md);--card-shadow:var(--shadow-sm);--card-shadow-hover:var(--shadow-md);
+--col-bg:var(--panel);--col-radius:var(--radius-lg);--drop-bg:light-dark(var(--teal-100),#123a35)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+.app{display:flex;flex-direction:column;gap:10px;padding:10px max(2vw,16px) 12px;border-top:6px solid var(--mar)}
+.top{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between}
+.ttl{display:flex;flex-direction:column;gap:2px}
+h1{font-size:22px;line-height:1.15;letter-spacing:-.02em;margin:0;font-weight:800;white-space:nowrap}
+.status{font-weight:600;margin:0;font-size:13px;display:flex;gap:6px;align-items:center;color:var(--ok)}
+.status svg{width:15px;height:15px;flex:none}
+.status.bad{color:var(--warn)}
+.acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sep{width:1px;align-self:stretch;background:var(--line);margin:6px 4px}
+button{font:inherit;font-size:13px;font-weight:600;line-height:1.2;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 12px;border:1px solid var(--btn-border);border-radius:var(--btn-radius);background:var(--btn-bg);color:var(--ink);cursor:pointer;transition:background var(--dur-fast) var(--ease),border-color var(--dur-fast) var(--ease),color var(--dur-fast) var(--ease)}
+button:hover:not(:disabled){background:var(--btn-bg-hover);border-color:var(--btn-border-hover)}
+button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+button:disabled{cursor:default;color:var(--mute);opacity:.45}
+button.pri{background:var(--mar);border-color:var(--mar);color:var(--onmar)}
+button.pri:hover:not(:disabled){background:var(--mar-hover);border-color:var(--mar-hover)}
+button.icon{width:34px;padding:0;justify-content:center}
+.reqs{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2.4fr) repeat(5,minmax(0,1fr));gap:6px}
+.req{--g:var(--mar);position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-md);padding:6px 10px 0;display:flex;flex-direction:column;justify-content:space-between;gap:1px;overflow:hidden;box-shadow:var(--shadow-sm)}
+.req span{font-size:12px;color:var(--mute);display:flex;justify-content:space-between;align-items:center;gap:4px;white-space:nowrap}
+.req span svg{width:13px;height:13px;flex:none;color:var(--ok)}
+.req .short span svg,.req.short span svg{color:var(--warn)}
+.req.none span svg{color:var(--mute);opacity:.7}
+.req b{font-size:18px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
+.req b small{font-size:12px;font-weight:600;color:var(--mute)}
+.req i{display:block;height:3px;margin:4px 0 6px;border-radius:2px;overflow:hidden;background:color-mix(in srgb,var(--g) 15%,var(--card));position:relative}
+.req i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);border-radius:2px;background:var(--g);transition:width .25s}
+.req.tot b{font-size:22px}
+.multi .parts{display:grid;grid-template-columns:minmax(0,39fr) minmax(0,12fr) minmax(0,24fr);gap:8px}
+.multi .parts>div{display:flex;flex-direction:column;gap:1px}
+.multi .bars{display:grid;grid-template-columns:minmax(0,39fr) minmax(0,12fr) minmax(0,24fr);gap:8px;margin:4px 0 6px}
+.multi .bars i{margin:0}
+.main{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(240px,.95fr);gap:10px}
+.board{display:contents}
+.col,.side{background:var(--col-bg);border:1px solid var(--line);border-radius:var(--col-radius);padding:var(--space-2);display:flex;flex-direction:column;gap:6px;min-height:0;transition:background-color var(--dur-base) var(--ease),border-color var(--dur-base) var(--ease)}
+.col.hot,.side.hot{background:var(--drop-bg);border-color:var(--mar);outline:2px dashed var(--mar);outline-offset:-4px}
+.colh{display:flex;justify-content:space-between;align-items:baseline;gap:6px;padding:0 2px 2px}
+.colh h2{font-size:14px;margin:0;line-height:1.2}
+.colh span{color:var(--mute);font-size:12px;display:block;font-weight:400}
+.colh b{font-size:22px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.colh b small{font-size:12px;font-weight:600;color:var(--mute)}
+.list{display:flex;flex-direction:column;gap:5px;flex:1;overflow-y:auto;min-height:0;padding:2px;scrollbar-width:thin;scrollbar-color:transparent transparent;transition:scrollbar-color .2s}
+.list:hover,.list:focus-within{scrollbar-color:var(--line) transparent}
+.card{--g:var(--gR);position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 7px;align-items:start;background:var(--card-bg);border:1px solid var(--card-border);border-radius:var(--card-radius);box-shadow:var(--card-shadow);padding:6px 26px 6px 8px;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:pan-y;flex:none}
+.card{transition:border-color var(--dur-fast) var(--ease),box-shadow var(--dur-fast) var(--ease),transform var(--dur-fast) var(--ease)}
+.card:hover{border-color:var(--g);box-shadow:var(--card-shadow-hover);transform:translateY(-1px)}
+.card:active{cursor:grabbing}
+button svg{width:16px;height:16px;flex:none}
+.card.ghost{opacity:.35;border-style:dashed;box-shadow:none;transform:none}
+.drag{position:fixed;z-index:50;pointer-events:none;box-shadow:var(--shadow-lg);transform:rotate(1.5deg) scale(1.02);cursor:grabbing;border-color:var(--g)}
+.chip{background:var(--g);color:var(--card);font-weight:700;font-size:12px;padding:1px 5px;border-radius:4px;white-space:nowrap;margin-top:1px}
+.card h3{font-size:13px;line-height:1.3;margin:2px 0 0;font-weight:700;grid-column:1/-1;grid-row:2;overflow-wrap:break-word;hyphens:auto}
+.card .chip{grid-column:1;grid-row:1;justify-self:start}
+.card .ects{grid-column:3;grid-row:1}
+.ects{font-weight:700;font-size:13px;white-space:nowrap}
+.sub{grid-column:1/-1;font-size:12px;line-height:1.35;color:var(--mute);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.from{grid-column:1/-1;font-size:12px;font-weight:600;color:var(--gF);overflow-wrap:anywhere}
+.flag{grid-column:1/-1;font-size:12px;color:var(--warn);font-weight:600}
+.grip{position:absolute;top:2px;right:0;width:24px;height:34px;display:grid;place-items:center;color:var(--mute);touch-action:none;cursor:grab}
+.grip svg{width:10px;height:16px}
+.insert{height:3px;background:var(--mar);border-radius:2px;flex:none}
+.empty{color:var(--mute);font-size:13px;text-align:center;padding:14px 6px;border:1px dashed var(--line);border-radius:8px}
+.side{gap:8px;padding:10px}
+.side h2{font-size:15px;margin:0;display:flex;align-items:center;gap:6px}
+.count{font-size:12px;font-weight:700;color:var(--mute);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 7px;line-height:18px}
+.tools{display:flex;gap:4px}
+.sbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.tools{align-items:center}
+.sfield{position:relative;display:block}
+.sfield svg{position:absolute;left:10px;top:50%;width:16px;height:16px;transform:translateY(-50%);color:var(--mute);pointer-events:none}
+.sfield input{padding-left:28px!important;padding-right:6px!important;min-height:36px!important;font-size:13px!important}
+.sfield svg{left:8px!important;width:14px!important;height:14px!important}
+.side .list{border-top:1px solid var(--line);padding-top:8px;margin-top:2px}
+.empty button{margin-top:8px;min-height:32px;font-size:13px}
+.sideh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.filters{display:flex;flex-wrap:nowrap;gap:4px}
+#filters button{flex:1 1 0;padding:0 4px;justify-content:center;white-space:nowrap}
+.filters button{min-height:32px;padding:0 10px;font-size:13px;border-radius:6px}
+.filters button[aria-pressed=true]{background:var(--mar);color:var(--onmar);border-color:var(--mar)}
+input[type=search],input[type=text]{font:inherit;font-size:16px;min-height:40px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+.note{font-size:12px;color:var(--mute);margin:0}
+.insight{display:grid;grid-template-columns:minmax(120px,200px) minmax(0,1fr);gap:6px 14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-md);padding:7px 12px;font-size:13px;flex:none}
+.insight p{margin:0;line-height:1.4}
+.insight b{font-weight:700}
+.insight:has(.ibar[hidden]){grid-template-columns:minmax(0,1fr)}
+.ibar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--panel)}
+.ibar i{display:block;height:100%}
+@media(max-width:600px){.insight{grid-template-columns:minmax(0,1fr)}}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.saverow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:6px}
+.saverow input{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.saved{list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow-y:auto}
+.saved li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg)}
+.saved li.cur{border-color:var(--mar)}
+.saved b{font-size:15px;overflow-wrap:anywhere}
+.saved small{grid-column:1;color:var(--mute);font-size:12px}
+.saved .acts2{grid-column:2;grid-row:1/3;display:flex;gap:4px}
+.saved .acts2 button{min-height:36px;padding:0 10px;font-size:13px}
+.saved .none{color:var(--mute);font-size:14px;border-style:dashed;display:block;text-align:center}
+.addc{width:100%;justify-content:center;border-style:dashed;min-height:36px;font-size:13px;color:var(--mute)}
+.addform label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+.addform input,.addform select{font:inherit;font-size:16px;min-height:42px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+.addform .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.err{color:var(--warn);font-size:13px;margin:4px 0 0}
+.srch{display:flex;gap:6px}
+#fsel{font:inherit;font-size:13px;font-weight:600;min-height:36px;padding:0 4px;max-width:7.5em;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+#addbtn,#infobtn{width:32px;min-height:32px;color:var(--mute);padding:0;border-radius:6px;flex:none}
+.info{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-md);padding:8px 10px}
+#infobtn[aria-expanded=true]{border-color:var(--mar);color:var(--mar)}
+.note a{color:var(--mar)}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:0;width:min(560px,calc(100vw - 32px))}
+dialog::backdrop{background:rgb(0 0 0/.4)}
+.dlg{padding:20px}
+.dlg .meta{display:flex;gap:8px;align-items:center}
+.dlg h3{font-size:22px;line-height:1.2;margin:8px 0 12px}
+.dlg dl{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:6px 12px;margin:0 0 16px;font-size:15px}
+.dlg dt{color:var(--mute)}
+.dlg dd{margin:0}
+.moves{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.moves button{min-height:44px}
+.moves button[aria-current=true]{background:var(--mar);border-color:var(--mar);color:var(--onmar)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;z-index:60;max-width:calc(100vw - 32px)}
+.share{display:flex;gap:8px}
+.share input{flex:1}
+@media(min-width:900px) and (min-height:520px){html,body{height:100%}body{overflow:hidden}.app{height:100%}.main{flex:1;min-height:0}}
+
+@media(max-width:1100px){.reqs{grid-template-columns:repeat(5,minmax(0,1fr))}.tot{grid-column:span 2}.multi{grid-column:span 3}}
+@media(max-width:600px){.reqs{grid-template-columns:repeat(2,minmax(0,1fr))}.tot{grid-column:span 2}.multi{grid-column:1/-1}}
+@media(max-width:899px){.main{grid-template-columns:repeat(2,minmax(0,1fr))}.side{grid-column:1/-1}.side .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}}
+@media(max-width:600px){.main{grid-template-columns:minmax(0,1fr)}button{min-height:44px}.card{padding:9px 34px 9px 8px}.grip{width:34px;height:44px}}
+@media(prefers-reduced-motion:reduce){.req i::after{transition:none}.drag{transform:none}.card,button,.col,.side{transition:none}.card:hover{transform:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="ttl">
+      <h1>Study Plan Builder</h1>
+      <p class="status" id="status" aria-live="polite"></p>
+    </div>
+    <div class="acts">
+      <button id="undo" disabled title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo</button>
+      <button id="reset" title="Start over with only the required courses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Start over</button>
+      <button id="savedbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Saved plans</button>
+      <button id="comment" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Comment</button>
+      <span class="sep" aria-hidden="true"></span>
+      <button id="copytext"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>Copy as text</button>
+      <button id="copylink" class="pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>Copy share link</button>
+    </div>
+  </div>
+  <div id="sharebox" class="share" hidden><input id="shareurl" type="text" readonly aria-label="Share link"><button id="sharehide">Close</button></div>
+  <div class="reqs" id="reqs" aria-label="Requirements"></div>
+  <div class="main">
+    <div class="board" id="board"></div>
+    <aside class="side" id="pool" data-col="pool">
+      <div class="sideh"><h2>Courses <span class="count" id="pcount"></span></h2><div class="tools"><button id="addbtn" class="icon" aria-label="Add a course not listed" title="Add a course not listed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button id="infobtn" class="icon" aria-label="About this data" aria-expanded="false" aria-controls="info" title="About this data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button></div></div>
+      <div class="sbar"><label class="sfield"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="q" placeholder="Search" aria-label="Search by name, code or professor"></label><select id="fsel" aria-label="Filter courses"><option value="all">All groups</option><option value="A">Group A</option><option value="B">Group B</option><option value="C">Group C</option><option value="D">Group D</option><option value="F">Free choice</option></select></div>
+      <p class="note info" id="info" hidden>Tap a card for professor and exam. From the <a href="https://www.corsidilaurea.uniroma1.it/en/course/33519/attendance/lessons-plan">2026/27 catalogue</a>, checked <span id="checked"></span>. Extra A to D credits count as free choice.</p>
+      <div class="list"></div>
+    </aside>
+  </div>
+  <div class="insight" id="insight" aria-live="polite"><div class="ibar" id="ibar" aria-hidden="true"></div><p id="itext"></p></div>
+</div>
+<dialog id="adddlg"><form class="dlg addform" id="addform" novalidate>
+  <h3>Add a course</h3>
+  <p class="note" style="margin:-6px 0 12px">For a free-choice course from another programme, or anything missing here. It's saved in the share link.</p>
+  <label for="f-name">Course name</label><input id="f-name" type="text" maxlength="120" required>
+  <p class="err" id="f-err" hidden>Enter the course name.</p>
+  <div class="two"><div><label for="f-code">Code</label><input id="f-code" type="text" maxlength="30" placeholder="Optional"></div>
+  <div><label for="f-ects">ECTS</label><input id="f-ects" type="number" min="1" max="30" value="6"></div></div>
+  <label for="f-from">Master's programme it belongs to</label><input id="f-from" type="text" maxlength="120" placeholder="Optional, e.g. Health Economics (MSc)">
+  <label for="f-prof">Professor</label><input id="f-prof" type="text" maxlength="120" placeholder="Optional">
+  <div class="two"><div><label for="f-group">Counts toward</label><select id="f-group"><option value="F">Free choice</option><option value="A">Group A</option><option value="B">Group B</option><option value="C">Group C</option><option value="D">Group D</option></select></div>
+  <div><label for="f-term">Taught in</label><select id="f-term"><option value="0">Not sure</option><option value="1">Semester 1</option><option value="2">Semester 2</option></select></div></div>
+  <label for="f-exam">Exam format</label><input id="f-exam" type="text" maxlength="300" placeholder="Optional">
+  <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button type="button" id="f-cancel">Cancel</button><button type="submit" class="pri">Add course</button></div>
+</form></dialog>
+<dialog id="savedlg"><div class="dlg">
+  <h3>Saved plans</h3>
+  <form id="saveform" class="saverow" novalidate><label for="s-name" class="vh">Name for this plan</label><input id="s-name" type="text" maxlength="60" placeholder="Name this version, e.g. Option B with NLP"><button type="submit" class="pri">Save current</button></form>
+  <p class="err" id="s-err" hidden>Give the plan a name first.</p>
+  <ul class="saved" id="savedlist"></ul>
+  <p class="note" id="s-note">Saved plans stay in this browser on this device. Use Copy link to keep one elsewhere or send it to someone.</p>
+  <div style="display:flex;justify-content:flex-end;margin-top:14px"><button type="button" id="s-close">Close</button></div>
+</div></dialog>
+<dialog id="dlg"><div class="dlg" id="dlgbody"></div></dialog>
+<script>
+{
+const NC = 'Not checked';
+const CHECKED = '2026-12-11'; // date the course list was last compared with the catalogue
+const ICON_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>', ICON_BAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>';
+// k: 2-letter key used in share links, never change once published
+const COURSES = [
+ {k:'am',code:'10628014',name:'Algorithmic Methods of Data Mining and Laboratory',prof:'Aristidis Anagnostopoulos, Federico Siciliano',ects:9,g:'R',term:1,exam:'Homework + hackathon + written exam, or written exam only'},
+ {k:'fd',code:'10629400',name:'Fundamentals of Data Science',prof:'Indro Spinelli, Matteo Cinelli',ects:9,g:'R',term:1,exam:'Multiple-choice theory test 34%, group assignments + project 33%, network science multiple-choice test 33%'},
+ {k:'s1',code:'10631198',name:'Fundamentals of Statistical Learning I',prof:'Pierpaolo Brutti',ects:9,g:'R',term:1,exam:'Written test 70% + project with presentation 30%. Homework and midterms can replace the written test.'},
+ {k:'ns',code:'10629278',name:'Fundamentals of Networking and Signal Processing',prof:'Vincenzo Eramo, Stefania Colonnese',ects:9,g:'R',term:2,exam:'Two written tests: Signal Processing 1/3, Networking 2/3'},
+ {k:'s2',code:'10631198',name:'Fundamentals of Statistical Learning II',prof:'Luca Tardella',ects:3,g:'R',term:2,exam:'Graded together with Statistical Learning I'},
+ {k:'om',code:'10628766',name:'Optimization Methods for Data Science',prof:'Laura Palagi',ects:6,g:'A',term:1,exam:'Attending: two projects + multiple-choice or open written questions, no oral',note:'The catalogue lists it as a Year 1, Semester 1 course. Ask the office whether attending it in Year 2 matters.'},
+ {k:'sm',code:'10629145',name:'Statistical Machine Learning',prof:'Pierpaolo Brutti',ects:6,g:'A',term:2,exam:'Not published. The page mentions programming assignments, a final project and presentations.'},
+ {k:'sp',code:'10627257',name:'Stochastic Processes for Data Science',prof:NC,ects:6,g:'A',term:2,exam:NC},
+ {k:'dm',code:'10632153',name:'Data Management for Data Science',prof:'Alessandra Melonio',ects:6,g:'B',term:2,exam:'Practical project + oral exam where you present and defend it and answer theory questions'},
+ {k:'nl',code:'10629620',name:'NLP and Text Mining',prof:'Fabrizio Silvestri, Luca Becchetti',ects:6,g:'B',term:2,exam:'Projects + written exam + oral, or a full written and oral exam'},
+ {k:'cc',code:'10626985',name:'Cloud Computing',prof:NC,ects:6,g:'B',term:2,exam:NC},
+ {k:'pm',code:'10610252',name:'Signal Processing for Machine Learning',prof:'Sergio Barbarossa, Paolo Di Lorenzo',ects:6,g:'B',term:1,exam:'Oral exam (usually two questions) + computer project'},
+ {k:'nw',code:'10621190',name:'Network Science and Complex Systems',prof:'Walter Quattrociocchi',ects:6,g:'B',term:1,exam:'Individual project presentation + oral exam'},
+ {k:'av',code:'10621189',name:'Advanced Machine Learning and Computer Vision',prof:'Fabio Galasso',ects:6,g:'B',term:1,exam:'Oral on theory 50% + PyTorch assignments and group project 50%. Pass the practical part first.'},
+ {k:'bd',code:'1044406',name:'Big Data Computing',prof:'Aris Anagnostopoulos, Luca Becchetti',ects:6,g:'B',term:1,exam:'Homework + written and oral exams'},
+ {k:'dp',code:'1047214',name:'Data Privacy and Security',prof:NC,ects:6,g:'B',term:1,exam:NC},
+ {k:'se',code:'10621435',name:'Smart Environments and Cyber Physical Spaces',prof:NC,ects:6,g:'B',term:2,exam:NC},
+ {k:'gm',code:'10616533',name:'Graph Mining and Applications',prof:NC,ects:6,g:'B',term:2,exam:NC},
+ {k:'qm',code:'10626986',name:'Quantitative Models for Economic Analysis and Management',prof:'Cinzia Daraio',ects:6,g:'C',term:2,exam:'Assignments, participation and presentation 30 to 40% + group project on real data 60 to 70%. No oral.'},
+ {k:'de',code:'10629042',name:'Data-Driven Economics',prof:'Riccardo Marzano',ects:6,g:'C',term:2,exam:'Empirical project 40%, participation 10%, oral 50%'},
+ {k:'el',code:'10621177',name:'European Data Law in a Global Digital Economy',prof:NC,ects:6,g:'C',term:2,exam:NC},
+ {k:'ei',code:'10621659',name:'Economics of Network Industries',prof:NC,ects:6,g:'C',term:2,exam:NC},
+ {k:'bi',code:'10593052',name:'Bioinformatics and Network Medicine',prof:'Manuela Petti, Paolo Tieri',ects:6,g:'D',term:1,exam:'Group project + individual oral exam'},
+ {k:'ep',code:'10593053',name:'Digital Epidemiology and Precision Medicine',prof:'Manuela Petti',ects:6,g:'D',term:1,exam:'Project + oral exam on theory'},
+ {k:'nn',code:'10621175',name:'Neural Networks for Data Science',prof:'Simone Scardapane',ects:6,g:'D',term:1,exam:'Final homework + oral exam, which you can take any time during the year'},
+ {k:'os',code:'1056085',name:'Big Data for Official Statistics',prof:NC,ects:6,g:'D',term:1,exam:NC},
+ {k:'ec',code:'10616532',name:'Economics and Computation',prof:NC,ects:6,g:'D',term:2,exam:NC},
+ {k:'ga',code:'10621176',name:'Generative Models for Audio',prof:NC,ects:6,g:'D',term:2,exam:NC},
+ {k:'eo',code:'1047218',name:'Earth Observation Data Analysis',prof:NC,ects:6,g:'D',term:2,exam:NC},
+ {k:'ge',code:'10589730',name:'Geomatics and Geoinformation',prof:NC,ects:6,g:'D',term:2,exam:NC},
+ {k:'ef',code:'1047222',name:'Efficiency and Productivity Analysis',prof:NC,ects:6,g:'D',term:2,exam:NC},
+ {k:'su',code:'10606452 (9 ECTS version)',name:'Sustainable Energy: Resources and Applications',prof:'Leonardo Micheli',ects:6,g:'F',term:2,from:'Safety and Civil Protection Engineering (MSc)',exam:'Presentation 50% + oral 50%, based on 2025/26',note:'The catalogue lists the 9 ECTS version under Safety and Civil Protection Engineering. Take the 6 ECTS reduced programme (Energy Engineering, per the lecturer\'s page). The credits are fixed once the course starts. Confirm the 6 ECTS code when you submit.'},
+ {k:'pd',code:'10627484',name:'Population Dynamics',prof:'Elena Ambrosetti',ects:6,g:'F',term:2,from:'Health Economics (MSc)',exam:'Written exam: 3 exercises (2/3) + 10 multiple-choice questions (1/3)',note:''},
+ {k:'hc',code:'10628979',name:'Health Care Management',prof:NC,ects:6,g:'F',term:2,from:'Health Economics (MSc)',exam:NC,note:'Overlaps with the statistical learning courses; adds GAMs and health data sources.'},
+ {k:'it',code:'10620911',name:'Information Technologies for Health',prof:NC,ects:6,g:'F',term:1,from:'Health Economics (MSc)',exam:NC,note:'Second-year course in that programme.'},
+ {k:'hy',code:'10626798',name:'Hygiene and Epidemiology',prof:NC,ects:9,g:'F',term:1,from:'Health Economics (MSc)',exam:NC,note:'9 ECTS against a 6 ECTS slot, so ask the office first.'},
+ {k:'ne',code:'10629546',name:'Neuroengineering',prof:NC,ects:6,g:'F',term:1,from:'Artificial Intelligence and Robotics (MSc)',exam:NC,note:''},
+ {k:'mr',code:'10628487',name:'Medical Robotics',prof:NC,ects:6,g:'F',term:2,from:'Artificial Intelligence and Robotics (MSc)',exam:NC,note:''},
+ {k:'aa',code:'AAF2607',name:'Additional Skills for Career Development',prof:'Internship or approved activity',ects:3,g:'X',sub:'AAF',term:null,exam:'Pass/fail'},
+ {k:'th',code:'AAF2606',name:"Master's thesis",prof:'Your supervisor',ects:24,g:'X',sub:'T',term:null,exam:'Thesis defence before a committee'}
+];
+let CUSTOM = [];
+const BY = Object.fromEntries(COURSES.map(c=>[c.k,c]));
+const ALL = () => COURSES.concat(CUSTOM);
+function setCustom(list){for(const c of CUSTOM)delete BY[c.k];CUSTOM=list;for(const c of CUSTOM)BY[c.k]=c}
+const COLS = [
+ {id:'y1s1',name:'Year 1, Semester 1',when:'Autumn 2026',term:1},
+ {id:'y1s2',name:'Year 1, Semester 2',when:'Spring 2027',term:2},
+ {id:'y2s1',name:'Year 2, Semester 1',when:'Autumn 2027',term:1},
+ {id:'y2s2',name:'Year 2, Semester 2',when:'Spring 2028',term:2}
+];
+// starting layout for everyone: required courses, AAF and thesis only
+const START = {y1s1:['am','fd','s1'],y1s2:['ns','s2'],y2s1:[],y2s2:['aa','th']};
+// Sarah's own plan, reachable with the link #plan-amfds1-nss2dmqmsu-ompmnwbiep-pdaath
+const MY_PLAN = {y1s1:['am','fd','s1'],y1s2:['ns','s2','dm','qm','su'],y2s1:['om','pm','nw','bi','ep'],y2s2:['pd','aa','th']};
+const REQ = [
+ {id:'R',label:'Required',need:39},{id:'A',label:'Group A',need:6},{id:'B',label:'Group B',need:18},{id:'C',label:'Group C',need:6},
+ {id:'D',label:'Group D',need:12},{id:'F',label:'Free choice',need:12},{id:'AAF',label:'AAF',need:3,col:'X'},{id:'T',label:'Thesis',need:24,col:'X'}
+];
+const GL = {R:'Required',A:'Group A',B:'Group B',C:'Group C',D:'Group D',F:'Free choice',X:''};
+const tag = c => c.g==='X' ? (c.sub==='T'?'Thesis':'AAF') : GL[c.g];
+const esc = s => String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const $ = id => document.getElementById(id);
+
+let state = clone(START), hist = [], filter = 'all', query = '';
+function clone(s){return {y1s1:[...s.y1s1],y1s2:[...s.y1s2],y2s1:[...s.y2s1],y2s2:[...s.y2s2]}}
+function placed(){return new Set(COLS.flatMap(c=>state[c.id]))}
+const hex = str => [...new TextEncoder().encode(str)].map(b=>b.toString(16).padStart(2,'0')).join('');
+const unhex = h => new TextDecoder().decode(new Uint8Array((h.match(/../g)||[]).map(x=>parseInt(x,16))));
+function encode(){let h='plan-'+COLS.map(c=>state[c.id].join('')||'0').join('-');
+  if(CUSTOM.length)h+='-x'+hex(JSON.stringify(CUSTOM.map(c=>[c.name,c.code,c.prof,c.ects,c.g,c.term||0,c.exam,c.from||''])));return h}
+function parseCustom(t){try{const a=JSON.parse(unhex(t));if(!Array.isArray(a))return [];
+  return a.slice(0,36).map((r,i)=>({k:'x'+i.toString(36),name:String(r[0]||'Untitled course').slice(0,120),code:String(r[1]||NC).slice(0,30),prof:String(r[2]||'Professor not given').slice(0,120),
+    ects:Math.max(1,Math.min(30,parseInt(r[3])||6)),g:'ABCDF'.includes(r[4])&&r[4].length===1?r[4]:'F',term:[1,2].includes(+r[5])?+r[5]:null,exam:String(r[6]||NC).slice(0,300),from:String(r[7]||'').slice(0,120),custom:true}))}catch(e){return []}}
+function decode(h){
+  const m = /^#?plan-([a-z0-9]+)-([a-z0-9]+)-([a-z0-9]+)-([a-z0-9]+)(?:-x([0-9a-f]+))?$/.exec(h||''); if(!m) return null;
+  setCustom(m[5]?parseCustom(m[5]):[]);
+  const s = {}, seen = new Set();
+  COLS.forEach((c,i)=>{const t=m[i+1]==='0'?'':m[i+1];s[c.id]=[];for(let j=0;j+1<t.length;j+=2){const k=t.slice(j,j+2);if(BY[k]&&!seen.has(k)){seen.add(k);s[c.id].push(k)}}});
+  return s;
+}
+function commit(next){hist.push(clone(state));if(hist.length>50)hist.shift();state=next;sync();render()}
+function sync(){
+  const h = encode(), same = !CUSTOM.length && JSON.stringify(state)===JSON.stringify(START);
+  try{history.replaceState(null,'',same?location.pathname+location.search:'#'+h)}catch(e){try{location.hash=same?'':h}catch(_){}}
+}
+// when shown inside a frame (a hosted preview), PREVIEW_URL is the address to share
+const PREVIEW_URL = 'https://claude.ai/artifact/AodBvhUwJnun1N5a7vb4Es';
+function shareUrl(){let u=location.href.split('#')[0];try{if(window.top!==window&&PREVIEW_URL)u=PREVIEW_URL}catch(e){if(PREVIEW_URL)u=PREVIEW_URL}return u+'#'+encode()}
+
+function tally(){
+  const sums = {R:0,A:0,B:0,C:0,D:0,F:0,AAF:0,T:0}; let total=0;
+  for(const k of placed()){const c=BY[k];total+=c.ects;sums[c.g==='X'?c.sub:c.g]+=c.ects}
+  const have = {...sums}, extra = {};
+  for(const g of ['A','B','C','D']){if(sums[g]>REQ.find(r=>r.id===g).need){extra[g]=sums[g]-REQ.find(r=>r.id===g).need;have[g]-=extra[g];have.F+=extra[g]}}
+  return {have,total,extra};
+}
+function mismatch(c,col){return c.term && col && c.term!==col.term}
+
+const SHORT = {R:'Req',A:'A',B:'B',C:'C',D:'D',F:'Free'};
+const stag = c => c.g==='X' ? (c.sub==='T'?'Thesis':'AAF') : SHORT[c.g];
+function cardHTML(c,colId){
+  const col = COLS.find(x=>x.id===colId);
+  const flag = mismatch(c,col) ? `<span class="flag">Taught in semester ${c.term}</span>` : '';
+  const tip = `${c.name}${c.from?'\nFrom '+c.from:''}\n${c.code}\n${c.prof}\nExam: ${c.exam}`;
+  return `<div class="card" data-comment-target tabindex="0" role="button" data-k="${c.k}" style="--g:var(--g${c.g})" title="${esc(tip)}" aria-label="${esc(c.name)}, ${c.ects} ECTS, ${esc(tag(c))}">
+    <span class="chip">${esc(stag(c))}</span><h3>${esc(c.name)}</h3><span class="ects">${c.ects}</span>
+    ${c.from?`<span class="from">${esc(c.from)}</span>`:''}<span class="sub">${c.custom?'Added · ':''}${esc(c.code===NC?(c.custom?'No code':'Code not checked'):c.code)} · ${esc(c.prof)}</span>${flag}
+    <span class="grip" aria-hidden="true"><svg viewBox="0 0 10 16"><g fill="currentColor"><circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/><circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/><circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></g></svg></span></div>`;
+}
+
+function render(){
+  const t = tally();
+  const issues = [];
+  for(const r of REQ){const h=t.have[r.id];if(h<r.need)issues.push(`${r.label} needs ${r.need-h} more ECTS`)}
+  const wrong = COLS.flatMap(col=>state[col.id].filter(k=>mismatch(BY[k],col)).map(k=>BY[k].name));
+  if(wrong.length) issues.push(`${wrong.length===1?wrong[0]+' is':wrong.length+' courses are'} in a semester when it isn't taught`);
+  if(t.total>120) issues.push(`${t.total-120} ECTS over 120`);
+  const st = $('status');
+  st.innerHTML = (issues.length?ICON_BAD:ICON_OK)+'<span>'+esc(issues.length ? 'Requirements not met.' : 'Plan complete: 120 ECTS and every requirement met.')+'</span>';
+  st.title = issues.join('. ');
+  st.className = 'status'+(issues.length?' bad':'');
+  const tile = (cls,g,label,val,need,pct,tip) => `<div class="req ${cls}" style="--g:var(--g${g});--w:${pct}%" title="${tip||''}"><span>${label}${cls.includes('short')?ICON_BAD:ICON_OK}</span><b>${val}<small> / ${need}</small></b><i></i></div>`;
+  const M = ['R','AAF','T'].map(id=>REQ.find(r=>r.id===id));
+  $('reqs').innerHTML = tile(t.total===120?'tot':'tot short','X','Total ECTS',t.total,120,Math.min(100,t.total/120*100)).replace('--g:var(--gX)','--g:var(--mar)')
+    + `<div class="req multi"><div class="parts">${M.map(r=>{const h=t.have[r.id];const sh=h<r.need;return `<div class="${sh?'short':''}"><span>${r.label}${sh?ICON_BAD:ICON_OK}</span><b>${h}<small> / ${r.need}</small></b></div>`}).join('')}</div><div class="bars">${M.map(r=>`<i style="--g:var(--g${r.col||r.id});--w:${Math.min(100,t.have[r.id]/r.need*100)}%"></i>`).join('')}</div></div>`
+    + ['A','B','C','D','F'].map(id=>{const r=REQ.find(x=>x.id===id),h=t.have[id];return tile(h<r.need?(h===0?'short none':'short'):'',id,r.label,h,r.need,Math.min(100,h/r.need*100),t.extra[id]?`${t.extra[id]} extra ECTS count as free choice`:'')}).join('');
+  $('board').innerHTML = COLS.map(col=>{const ks=state[col.id];const sum=ks.reduce((a,k)=>a+BY[k].ects,0);
+    return `<section class="col" data-col="${col.id}"><div class="colh"><h2>${col.name}<span>${col.when}</span></h2><b>${sum} <small>ECTS</small></b></div>
+    <div class="list">${ks.length?ks.map(k=>cardHTML(BY[k],col.id)).join(''):'<div class="empty">Drag a course here, or tap one and pick this semester</div>'}</div></section>`}).join('');
+  const inPlan = placed(), q = query.toLowerCase();
+  const pool = ALL().filter(c=>!inPlan.has(c.k)&&(filter==='all'||c.g===filter)&&(!q||(c.name+' '+c.code+' '+c.prof).toLowerCase().includes(q)));
+  const order = 'RABCDFX';
+  pool.sort((a,b)=>order.indexOf(a.g)-order.indexOf(b.g));
+  $('pool').querySelector('.list').innerHTML = pool.length?pool.map(c=>cardHTML(c,null)).join(''):(query||filter!=='all'?'<div class="empty">No courses match this search.<br><button id="clearf">Clear search and filter</button></div>':'<div class="empty">Every course is in your plan.</div>');
+  $('pcount').textContent = pool.length;
+  if(typeof insight==='function') try{insight()}catch(e){}
+  $('undo').disabled = !hist.length;
+}
+
+const FILTERS = [['all','All'],['A','A'],['B','B'],['C','C'],['D','D'],['F','Free']];
+function renderFilters(){$('fsel').value=filter}
+$('fsel').addEventListener('change',e=>{filter=e.target.value;render()});
+$('pool').addEventListener('click',e=>{if(e.target.id==='clearf'){query='';filter='all';$('q').value='';renderFilters();render()}});
+$('q').addEventListener('input',e=>{query=e.target.value;render()});
+
+function move(k,to,idx){
+  const next = clone(state);
+  for(const c of COLS){const i=next[c.id].indexOf(k);if(i>=0)next[c.id].splice(i,1)}
+  if(to!=='pool'){const l=next[to];l.splice(idx==null||idx>l.length?l.length:idx,0,k)}
+  if(JSON.stringify(next)!==JSON.stringify(state)) commit(next);
+}
+function where(k){for(const c of COLS)if(state[c.id].includes(k))return c.id;return 'pool'}
+
+// drag with pointer events: mouse anywhere on a card, touch on the grip
+let drag = null;
+document.addEventListener('pointerdown',e=>{
+  const card = e.target.closest('.card'); if(!card||e.button>0) return;
+  if(e.pointerType==='touch'&&!e.target.closest('.grip')) return;
+  drag = {k:card.dataset.k,card,x:e.clientX,y:e.clientY,on:false,id:e.pointerId};
+});
+document.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id) return;
+  if(!drag.on){
+    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6) return;
+    const r = drag.card.getBoundingClientRect();
+    drag.on = true; drag.dx = drag.x-r.left; drag.dy = drag.y-r.top;
+    drag.ghost = drag.card.cloneNode(true); drag.ghost.classList.add('drag'); drag.ghost.style.width = r.width+'px';
+    document.body.appendChild(drag.ghost); drag.card.classList.add('ghost');
+    drag.line = document.createElement('div'); drag.line.className='insert';
+    try{drag.card.setPointerCapture(e.pointerId)}catch(_){}
+  }
+  e.preventDefault();
+  drag.ghost.style.left = (e.clientX-drag.dx)+'px'; drag.ghost.style.top = (e.clientY-drag.dy)+'px';
+  drag.cy = e.clientY;
+  const zone = document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-col]');
+  document.querySelectorAll('.hot').forEach(z=>z!==zone&&z.classList.remove('hot'));
+  drag.to = zone?zone.dataset.col:null; drag.idx = null;
+  if(zone){zone.classList.add('hot');
+    if(drag.to!=='pool'){const list=zone.querySelector('.list');const cards=[...list.querySelectorAll('.card:not(.ghost)')];
+      let i=cards.findIndex(c=>{const r=c.getBoundingClientRect();return e.clientY<r.top+r.height/2});
+      if(i<0)i=cards.length; drag.idx=i; list.insertBefore(drag.line,cards[i]||null);
+    } else drag.line.remove();
+  } else drag.line.remove();
+  if(!drag.raf) drag.raf = requestAnimationFrame(autoScroll);
+},{passive:false});
+function autoScroll(){if(!drag||!drag.on)return;const y=drag.cy,h=innerHeight;
+  if(y<70)scrollBy(0,-14);else if(y>h-70)scrollBy(0,14);drag.raf=requestAnimationFrame(autoScroll)}
+function endDrag(e,cancel){
+  if(!drag||(e&&e.pointerId!==drag.id)) return;
+  const d = drag; drag = null;
+  if(!d.on) return;
+  cancelAnimationFrame(d.raf); d.ghost.remove(); d.line.remove(); d.card.classList.remove('ghost');
+  document.querySelectorAll('.hot').forEach(z=>z.classList.remove('hot'));
+  d.moved = true; suppressClick = true; setTimeout(()=>suppressClick=false,0);
+  if(cancel||!d.to) return;
+  let idx = d.idx; const from = where(d.k);
+  if(from===d.to&&idx!=null){if(state[from].indexOf(d.k)<idx)idx--}
+  move(d.k,d.to,idx);
+}
+let suppressClick = false;
+document.addEventListener('pointerup',e=>endDrag(e,false));
+document.addEventListener('pointercancel',e=>endDrag(e,true));
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&drag){endDrag({pointerId:drag.id},true);return}
+  if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!e.shiftKey&&hist.length&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();undo()}
+  if((e.key==='Enter'||e.key===' ')&&e.target.classList?.contains('card')){e.preventDefault();openCard(e.target.dataset.k)}
+});
+document.addEventListener('click',e=>{if(suppressClick)return;const card=e.target.closest('.card');if(card&&!card.classList.contains('drag'))openCard(card.dataset.k)});
+
+function openCard(k){
+  const c = BY[k], cur = where(k);
+  const row = (l,v)=>v?`<dt>${l}</dt><dd>${esc(v)}</dd>`:'';
+  $('dlgbody').innerHTML = `<div class="meta" style="--g:var(--g${c.g})"><span class="chip">${esc(tag(c))}</span><span>${c.ects} ECTS</span></div>
+   <h3>${esc(c.name)}</h3><dl>${row('Programme',c.from)}${row('Code',c.code)}${row('Professor',c.prof)}${row('Exam',c.exam)}${row('Taught in',c.term?'Semester '+c.term:'')}${row('Note',c.custom?'Added by a student, not from the catalogue.':c.note)}</dl>
+   ${cur!=='pool'?`<p style="margin:0 0 8px;font-weight:600">Order in this semester</p><div class="moves" style="margin-bottom:14px"><button data-step="-1" ${state[cur].indexOf(k)===0?'disabled':''}>Move up</button><button data-step="1" ${state[cur].indexOf(k)===state[cur].length-1?'disabled':''}>Move down</button></div>`:''}
+   <p style="margin:0 0 8px;font-weight:600">Move to</p>
+   <div class="moves">${COLS.map(col=>`<button data-to="${col.id}" aria-current="${cur===col.id}">${col.name.replace('Year ','Y').replace(', Semester ',' S')}${mismatch(c,col)?' *':''}</button>`).join('')}<button data-to="pool" aria-current="${cur==='pool'}">Courses list</button></div>
+   ${c.term?`<p class="note" style="margin:10px 0 0">* Not taught in that semester.</p>`:''}
+   <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px">${c.custom?'<button data-remove>Remove this course</button>':''}${CMT?'<button data-comment>Comment on this course</button>':''}<button data-close>Close</button></div>`;
+  $('dlgbody').dataset.k = k;
+  const d = $('dlg'); if(!d.open){if(d.showModal) d.showModal(); else d.setAttribute('open','')}
+}
+$('dlg').addEventListener('click',e=>{
+  const d=$('dlg'); if(e.target===d||e.target.closest('[data-close]')){d.close();return}
+  const b=e.target.closest('[data-to]'); if(b){move($('dlgbody').dataset.k,b.dataset.to,null);d.close()}
+  if(e.target.closest('[data-remove]')){const k=$('dlgbody').dataset.k;const next=clone(state);for(const c of COLS)next[c.id]=next[c.id].filter(x=>x!==k);
+    const keep=CUSTOM.filter(c=>c.k!==k).map((c,i)=>({...c,k:'x'+i.toString(36)}));const remap=Object.fromEntries(CUSTOM.filter(c=>c.k!==k).map((c,i)=>[c.k,'x'+i.toString(36)]));
+    for(const c of COLS)next[c.id]=next[c.id].map(x=>remap[x]||x);hist=[];setCustom(keep);state=next;sync();render();d.close();toast('Course removed.');return}
+  if(e.target.closest('[data-comment]')){const k=$('dlgbody').dataset.k;d.close();const el=document.querySelector(`.card[data-k="${k}"]`);if(el){el.scrollIntoView({block:'nearest'});openComments(el)}return}
+  const st=e.target.closest('[data-step]'); if(st&&!st.disabled){const k=$('dlgbody').dataset.k,c=where(k),i=state[c].indexOf(k);move(k,c,i+ +st.dataset.step);openCard(k)}
+});
+
+function undo(){if(!hist.length)return;state=hist.pop();sync();render()}
+$('undo').onclick = undo;
+$('reset').onclick = ()=>{if(JSON.stringify(state)!==JSON.stringify(START))commit(clone(START));toast('Back to the required courses. Undo brings your changes back.')};
+
+let tt;
+function toast(msg){let t=document.querySelector('.toast');if(!t){t=document.createElement('div');t.className='toast';t.setAttribute('role','status');document.body.appendChild(t)}
+  t.textContent=msg;clearTimeout(tt);tt=setTimeout(()=>t.remove(),2600)}
+async function copy(text,ok){
+  try{await navigator.clipboard.writeText(text);toast(ok);return true}catch(e){return false}
+}
+$('copylink').onclick = async()=>{const u=shareUrl();if(!await copy(u,'Link copied. Anyone who opens it sees this layout.')){$('sharebox').hidden=false;$('shareurl').value=u;$('shareurl').select()}};
+$('sharehide').onclick = ()=>$('sharebox').hidden=true;
+$('copytext').onclick = async()=>{
+  const t = tally();
+  const lines = COLS.map(col=>{const ks=state[col.id];const sum=ks.reduce((a,k)=>a+BY[k].ects,0);
+    return `${col.name} (${sum} ECTS)\n`+ks.map(k=>{const c=BY[k];return `  ${c.code===NC?'':c.code+'  '}${c.name} (${tag(c)}, ${c.ects} ECTS${c.from?', from '+c.from:''})`}).join('\n')});
+  const text = lines.join('\n\n')+`\n\nTotal: ${t.total} ECTS\n`+shareUrl();
+  if(!await copy(text,'Plan copied as text.')){$('sharebox').hidden=false;$('shareurl').value=text.replace(/\n/g,' | ')}
+};
+
+function load(){
+  const fromHash = decode(location.hash);
+  if(fromHash){state=fromHash;return}
+  state = clone(START);
+}
+$('addbtn').onclick = ()=>{if(CUSTOM.length>=36){toast('You can add up to 36 courses.');return}$('addform').reset();$('f-err').hidden=true;$('adddlg').showModal();$('f-name').focus()};
+$('f-cancel').onclick = ()=>$('adddlg').close();
+$('addform').addEventListener('submit',e=>{e.preventDefault();const name=$('f-name').value.trim();if(!name){$('f-err').hidden=false;$('f-name').focus();return}
+  const c={k:'x'+CUSTOM.length.toString(36),name,code:$('f-code').value.trim()||NC,prof:$('f-prof').value.trim()||'Professor not given',ects:Math.max(1,Math.min(30,parseInt($('f-ects').value)||6)),
+    g:$('f-group').value,term:+$('f-term').value||null,exam:$('f-exam').value.trim()||NC,from:$('f-from').value.trim(),custom:true};
+  setCustom(CUSTOM.concat(c));filter='all';renderFilters();sync();render();$('adddlg').close();toast('Added to Courses. Drag it into a semester.')});
+$('checked').textContent = new Date(CHECKED+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+$('infobtn').onclick = ()=>{const i=$('info'),open=i.hidden;i.hidden=!open;$('infobtn').setAttribute('aria-expanded',open)};
+// topic of each elective, for the summary bar
+const TOPIC = {sm:'ML',nl:'ML',av:'ML',nn:'ML',ga:'ML',pm:'SIG',om:'MATH',sp:'MATH',os:'MATH',dm:'DATA',cc:'DATA',bd:'DATA',dp:'DATA',se:'DATA',nw:'NET',gm:'NET',
+  bi:'HEALTH',ep:'HEALTH',pd:'HEALTH',hc:'HEALTH',it:'HEALTH',hy:'HEALTH',ne:'HEALTH',mr:'HEALTH',qm:'ECON',de:'ECON',el:'ECON',ei:'ECON',ef:'ECON',ec:'ECON',eo:'GEO',ge:'GEO',su:'ENERGY'};
+const TOPICS = {ML:['machine learning and AI','#6366f1'],HEALTH:['health and biology','#0f9f6e'],NET:['networks','#0ea5e9'],SIG:['signal processing','#8b5cf6'],MATH:['maths and statistics','#64748b'],
+  DATA:['data systems','#f59e0b'],ECON:['economics and law','#b45309'],GEO:['earth and geodata','#65a30d'],ENERGY:['energy','#eab308'],OTHER:['other subjects','#94a3b8']};
+function insight(){
+  const el = COLS.flatMap(c=>state[c.id]).map(k=>BY[k]).filter(c=>c&&c.g!=='R'&&c.g!=='X');
+  const tot = el.reduce((a,c)=>a+c.ects,0);
+  $('ibar').hidden=!tot;
+  if(!tot){$('ibar').innerHTML='';$('itext').innerHTML='Add electives to see what your plan focuses on.';return}
+  const by = {};for(const c of el){const t=c.custom?'OTHER':(TOPIC[c.k]||'OTHER');by[t]=(by[t]||0)+c.ects}
+  const ranked = Object.entries(by).sort((a,b)=>b[1]-a[1]);
+  $('ibar').innerHTML = ranked.map(([t,v])=>`<i style="width:${v/tot*100}%;background:${TOPICS[t][1]}" title="${TOPICS[t][0]}: ${v} ECTS"></i>`).join('');
+  const [top,topv] = ranked[0];
+  const lead = ranked.length>1&&ranked[1][1]===topv ? `<b>${TOPICS[top][0]}</b> and <b>${TOPICS[ranked[1][0]][0]}</b> (${topv} ECTS each)` : `<b>${TOPICS[top][0]}</b> (${topv} of ${tot} elective ECTS)`;
+  const parts = [`Your electives lean toward ${lead}.`];
+  if(ranked.length>=5) parts.push(`A broad mix across ${ranked.length} subject areas.`);
+  if(!by.ML) parts.push('No dedicated machine learning elective yet.');
+  const orals = el.filter(c=>/oral/i.test(c.exam)&&!/no oral/i.test(c.exam)).length, known = el.filter(c=>c.exam!==NC).length;
+  if(known) parts.push(`${orals} of ${known} electives with a known exam format include an oral.`);
+  const loads = COLS.map(c=>state[c.id].reduce((a,k)=>a+BY[k].ects,0));const heavy = COLS.filter((c,i)=>loads[i]>33);
+  if(heavy.length) parts.push(`${heavy.map(c=>c.name).join(' and ')} ${heavy.length>1?'are':'is'} heavy at over 33 ECTS.`);
+  else if(tally().total>=100) parts.push('Semester loads are balanced.');
+  $('itext').innerHTML = parts.join(' ');
+}
+const SKEY = 'spb-saved-v1';
+function loadSaved(){try{const a=JSON.parse(localStorage.getItem(SKEY)||'[]');return Array.isArray(a)?a.filter(x=>x&&typeof x.name==='string'&&typeof x.hash==='string'):[]}catch(e){return null}}
+function storeSaved(a){try{localStorage.setItem(SKEY,JSON.stringify(a));return true}catch(e){return false}}
+function renderSaved(){const a=loadSaved();const cur=encode();
+  if(a===null){$('savedlist').innerHTML='<li class="none">This browser is blocking saved data here. Use Copy share link to keep a version instead.</li>';$('saveform').hidden=true;return}
+  $('savedlist').innerHTML = a.length ? a.map((x,i)=>`<li class="${x.hash===cur?'cur':''}"><b>${esc(x.name)}</b><small>${x.total} ECTS · saved ${esc(new Date(x.at).toLocaleDateString('en-GB',{day:'numeric',month:'short'}))}${x.hash===cur?' · open now':''}</small><span class="acts2"><button data-open="${i}">Open</button><button data-link="${i}">Copy link</button><button data-del="${i}" aria-label="Delete ${esc(x.name)}">Delete</button></span></li>`).join('') : '<li class="none">No saved plans yet. Name the current layout above and save it.</li>';}
+$('savedbtn').onclick = ()=>{$('s-err').hidden=true;$('s-name').value='';renderSaved();$('savedlg').showModal()};
+$('s-close').onclick = ()=>$('savedlg').close();
+$('saveform').addEventListener('submit',e=>{e.preventDefault();const name=$('s-name').value.trim();if(!name){$('s-err').hidden=false;$('s-name').focus();return}
+  const a=loadSaved()||[];const rec={name,hash:encode(),total:tally().total,at:Date.now()};const i=a.findIndex(x=>x.name.toLowerCase()===name.toLowerCase());
+  if(i>=0)a[i]=rec;else a.unshift(rec);if(a.length>30)a.length=30;
+  if(storeSaved(a)){$('s-name').value='';$('s-err').hidden=true;renderSaved();toast(i>=0?'Updated "'+name+'".':'Saved "'+name+'".')}else toast('Could not save in this browser. Use Copy share link instead.')});
+$('savedlist').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const a=loadSaved()||[];
+  if(b.dataset.open!=null){const x=a[+b.dataset.open];if(!x)return;const st=decode('#'+x.hash);if(st){hist.push(clone(state));state=st;sync();render();$('savedlg').close();toast('Opened "'+x.name+'".')}}
+  else if(b.dataset.link!=null){const x=a[+b.dataset.link];if(!x)return;const u=shareUrl().split('#')[0]+'#'+x.hash;if(!await copy(u,'Link to "'+x.name+'" copied.')){$('sharebox').hidden=false;$('shareurl').value=u;$('savedlg').close()}}
+  else if(b.dataset.del!=null){const i=+b.dataset.del;const x=a[i];if(!x)return;if(b.dataset.sure){a.splice(i,1);storeSaved(a);renderSaved();toast('Deleted "'+x.name+'".')}else{b.dataset.sure='1';b.textContent='Confirm';b.classList.add('pri')}}});
+let CMT = null;
+async function openComments(el){if(!CMT)return;try{const r=await CMT.openComposer({element:el});if(!r.opened)toast('Close the open comment first, then try again.')}catch(err){toast('Comments are not available here.')}}
+$('comment').onclick = ()=>openComments(document.querySelector('.main'));
+try{const use=window.claude&&window.claude.use;if(use)use('comments').then(c=>{if(c){CMT=c;$('comment').hidden=false}}).catch(()=>{})}catch(e){}
+addEventListener('hashchange',()=>{const s=decode(location.hash);if(s&&JSON.stringify(s)!==JSON.stringify(state)){hist.push(clone(state));state=s;render()}});
+load(); renderFilters(); render();
+}
+</script>
+</body>
+</html>
